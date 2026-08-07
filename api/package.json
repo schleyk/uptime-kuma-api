@@ -1,0 +1,19 @@
+{
+  "name": "uptime-kuma-api",
+  "version": "1.0.0",
+  "description": "REST API sidecar for Uptime Kuma (Socket.IO bridge). Runs as a separate container next to Uptime Kuma.",
+  "license": "MIT",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.4.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "~4.22.1",
+    "socket.io-client": "~4.8.3"
+  }
+}

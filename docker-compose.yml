@@ -1,0 +1,44 @@
+# Runs Uptime Kuma together with the REST API sidecar on a shared network.
+# The API talks to Kuma over Socket.IO using the service name "uptime-kuma".
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - uptime-kuma-data:/app/data
+    ports:
+      # Expose the Kuma UI on the host (optional). The API reaches Kuma over
+      # the internal network regardless of this mapping.
+      - "3001:3001"
+    networks:
+      - kuma-net
+
+  uptime-kuma-api:
+    build: ./api
+    # Or use a prebuilt image once you push one:
+    # image: your-registry/uptime-kuma-api:1.0.0
+    container_name: uptime-kuma-api
+    restart: unless-stopped
+    depends_on:
+      - uptime-kuma
+    environment:
+      PORT: "3001"
+      API_TOKEN: "${API_TOKEN:?set API_TOKEN in your .env}"
+      KUMA_URL: "http://uptime-kuma:3001"
+      KUMA_USERNAME: "${KUMA_USERNAME:?set KUMA_USERNAME}"
+      KUMA_PASSWORD: "${KUMA_PASSWORD:?set KUMA_PASSWORD}"
+      # KUMA_2FA_TOKEN: "${KUMA_2FA_TOKEN:-}"
+      LOG_LEVEL: "info"
+    ports:
+      # Expose the REST API on host port 8080
+      - "8080:3001"
+    networks:
+      - kuma-net
+
+volumes:
+  uptime-kuma-data:
+
+networks:
+  kuma-net:

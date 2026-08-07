@@ -1,0 +1,21 @@
+# Uptime Kuma source (analysis reference only - not part of this project)
+uptime-kuma/
+
+# Secrets / local env
+.env
+*.env
+!.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Logs
+*.log
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
