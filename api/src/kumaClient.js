@@ -21,6 +21,7 @@ class KumaClient {
         this.socket = null;
         this.connected = false;
         this.loggedIn = false;
+        this._loginInProgress = false;
         this.lastError = null;
 
         // Cached state, keyed by monitor id (as string).
@@ -53,11 +54,15 @@ class KumaClient {
         log.info("kuma", `Connecting to Uptime Kuma at ${config.kuma.url}`);
 
         this.socket = io(config.kuma.url, {
-            transports: ["websocket"],
+            // Let Socket.IO negotiate: handshake via polling (always allowed by
+            // the Kuma server), then upgrade to websocket. Forcing
+            // ["websocket"] breaks in many Docker/proxy setups ("websocket error").
+            transports: ["polling", "websocket"],
             rejectUnauthorized: config.kuma.rejectUnauthorized,
             reconnection: true,
             reconnectionDelay: 2000,
             reconnectionDelayMax: 15000,
+            timeout: 20000,
         });
 
         this.socket.on("connect", () => {
@@ -70,6 +75,7 @@ class KumaClient {
         this.socket.on("disconnect", (reason) => {
             this.connected = false;
             this.loggedIn = false;
+            this._loginInProgress = false;
             log.warn("kuma", `Socket disconnected: ${reason}`);
         });
 
@@ -82,6 +88,11 @@ class KumaClient {
     }
 
     _login() {
+        if (this._loginInProgress) {
+            return;
+        }
+        this._loginInProgress = true;
+
         const payload = {
             username: config.kuma.username,
             password: config.kuma.password,
@@ -90,7 +101,22 @@ class KumaClient {
             payload.token = config.kuma.twoFAToken;
         }
 
-        this.socket.emit("login", payload, (res) => {
+        // Use an ack timeout so a lost/blocked login response does not leave us
+        // stuck as "connected but not logged in" forever.
+        this.socket.timeout(15000).emit("login", payload, (err, res) => {
+            this._loginInProgress = false;
+
+            if (err) {
+                this.loggedIn = false;
+                this.lastError = "login timed out (no response from Kuma)";
+                log.error("kuma", this.lastError + " - retrying in 3s");
+                // Retry while the socket is still up
+                if (this.connected) {
+                    setTimeout(() => this._login(), 3000);
+                }
+                return;
+            }
+
             if (res && res.ok) {
                 this.loggedIn = true;
                 this.lastError = null;
